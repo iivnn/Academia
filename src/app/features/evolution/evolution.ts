@@ -61,6 +61,12 @@ export class Evolution {
     return frequency(this.history().filter(session => ids.has(session.id)).map(session => ({ ...session, exercises: session.exercises.filter(exercise => exerciseKey(exercise) === this.selected()?.key) })), this.start(), this.end(), 'cardio');
   });
   readonly showAllSessions = signal(false);
+  readonly deleting = signal(false);
+  async deleteSession(session: Session) {
+    if (this.deleting() || !window.confirm('Excluir a sessão "' + session.workoutName + '" do histórico? Os registros serão removidos das análises. A sequência atual será mantida.')) return;
+    this.deleting.set(true);
+    try { await this.store.deleteSession(session.id); } finally { this.deleting.set(false); }
+  }
   readonly visibleSessions = computed(() => (this.showAllSessions() ? this.history() : this.history().slice(-10)).slice().reverse());
   readonly setColumns = computed(() => Array.from({ length: Math.max(0, ...this.entries().map(entry => entry.exercise.records.length)) }, (_, index) => index));
   readonly currentId = signal(''); readonly referenceId = signal('');

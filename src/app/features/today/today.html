@@ -4,12 +4,13 @@
 @if (!store.ready()) {
   <p role="status">Carregando seu treino…</p>
 } @else if (completed(); as finished) {
+  @if (finished.partial) { <p class="notice" role="status">Treino encerrado parcialmente. Séries pendentes permanecem como não realizadas. A comparação geral exige um treino completo.</p> }
   @if (summary(); as result) {
     <app-panel tone="gold"><p class="eyebrow">TREINO CONCLUÍDO</p><h2>{{ finished.workoutName }}</h2><p class="muted">{{ duration(finished) }} de treino · {{ finished.exercises.length }} {{ finished.exercises.length === 1 ? 'exercício' : 'exercícios' }}</p>
-      <div class="summary-grid"><div><span>Último equivalente</span><strong>{{ result.versusLast }}</strong></div><div><span>{{ result.count ? 'Média de ' + result.count + (result.count === 1 ? ' treino' : ' treinos') : 'Média recente' }}</span><strong>{{ result.versusAverage }}</strong></div></div>
-      @if (!result.count) { <p class="notice">Este treino é sua primeira referência. As comparações aparecem quando você repetir a mesma rotina e tipos de exercício e, na musculação, a mesma quantidade de séries.</p> }
+      @if (!finished.partial) { <div class="summary-grid"><div><span>Último equivalente</span><strong>{{ result.versusLast }}</strong></div><div><span>{{ result.count ? 'Média de ' + result.count + (result.count === 1 ? ' treino' : ' treinos') : 'Média recente' }}</span><strong>{{ result.versusAverage }}</strong></div></div>
+      } @if (!finished.partial && !result.count) { <p class="notice">Este treino é sua primeira referência. As comparações aparecem quando você repetir a mesma rotina e tipos de exercício e, na musculação, a mesma quantidade de séries.</p> }
     </app-panel>
-    <div class="stack summary-details">
+    @if (!finished.partial) { <div class="stack summary-details">
       @for (row of result.rows; track $index) {
         <app-panel><h3>{{ row.name }}</h3>@if (row.cardio; as cardio) { <p class="eyebrow">CARDIO · DURAÇÃO</p><p class="cardio-summary-time">{{ format(cardio.seconds) }}</p>@if (cardio.lastSeconds !== undefined) { <p class="small muted">Último treino: {{ format(cardio.lastSeconds) }}</p> } @else { <p class="small muted">Primeiro registro de duração.</p> } @if (cardio.averageSeconds !== undefined) { <p class="small muted">Média recente: {{ format(cardio.averageSeconds) }}</p> }<p class="small muted">Mais tempo não significa, por si só, melhor desempenho.</p> } @else { <p><strong>{{ row.current.weight | number:'1.0-2' }} kg</strong> de carga média por série · <strong>{{ row.current.reps }}</strong> repetições no total</p>
           <div class="comparison-line"><span>Último treino</span><app-badge [tone]="row.versusLast === 'Melhor' ? 'green' : row.versusLast === 'Abaixo' ? 'danger' : 'muted'">{{ row.versusLast }}</app-badge></div>
@@ -20,7 +21,9 @@
       }
     </div>
     <p class="muted small">Referência: até os últimos 3 treinos equivalentes. Na musculação, mais carga com menos repetições, ou resultados diferentes entre exercícios, são classificados como resultado misto. Cardio é acompanhado pela duração, sem entrar nessa classificação. Os números descrevem o registro, sem avaliar sua condição física.</p>
+    }
     <button appButton class="full" [disabled]="store.saving() || !!store.error()" (click)="dismissSummary()">Ver próximo treino</button>
+    <button appButton variant="danger" class="full next-button" [disabled]="working() || store.saving() || !!store.error()" (click)="deleteCompleted()">Excluir esta sessão</button>
   }
 } @else if (active(); as session) {
   <div class="session-heading"><div><p class="eyebrow">EM ANDAMENTO</p><h2>{{ session.workoutName }}</h2></div><div class="clock"><span>DURAÇÃO TOTAL</span><strong aria-label="Tempo decorrido">{{ format(elapsed()) }}</strong></div></div>
@@ -75,6 +78,7 @@
     </app-panel>
   }
   <p class="muted small">O andamento é salvo automaticamente. Você pode sair e retomar por aqui. A sequência só avança ao finalizar.</p>
+  @if (!complete()) { <button appButton variant="secondary" class="full" [disabled]="working() || store.saving() || !!store.error()" (click)="finishPartial()">Encerrar treino com pendências</button> }
 } @else if (store.next(); as workout) {
   <app-panel tone="gold"><p class="eyebrow">PRÓXIMO DA SEQUÊNCIA</p><h2 class="workout-name">{{ workout.name }}</h2><p class="muted">{{ workout.exercises.length }} {{ workout.exercises.length === 1 ? 'exercício' : 'exercícios' }} @if (sets(workout)) { · {{ sets(workout) }} {{ sets(workout) === 1 ? 'série' : 'séries' }} } @if (cardioCount(workout)) { · {{ cardioCount(workout) }} cardio }</p>@if (muscles(workout).length) { <app-muscle-map [muscles]="muscles(workout)" /> } @else { <p class="notice">Cardio por tempo, com cronômetro próprio para cada exercício.</p> }<button appButton class="full" [disabled]="working() || store.saving() || !!store.error()" (click)="start()">▶ Começar</button></app-panel>
   <section class="upcoming"><h2>Seu roteiro</h2>@for (exercise of workout.exercises; track exercise.id; let i = $index) { <div><span>{{ i + 1 }}. {{ exercise.name }}</span><small>{{ exercise.kind === 'cardio' ? 'Cardio por tempo' : exercise.sets + (exercise.sets === 1 ? ' série' : ' séries') }}</small></div> }</section>

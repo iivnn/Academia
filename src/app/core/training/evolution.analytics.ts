@@ -1,4 +1,4 @@
-import { compare, exerciseComplete, metrics, sessionComplete } from './training.domain';
+import { compare, exerciseComplete, metrics, sessionComplete, validRecord } from './training.domain';
 import { ExerciseDefinition, MuscleGroup, Session, SessionExercise } from './training.models';
 
 export interface Observation {
@@ -15,7 +15,7 @@ export function dayDate(day: string): Date { const [y, m, d] = day.split('-').ma
 export function validDay(day: string): boolean { return /^\d{4}-\d{2}-\d{2}$/.test(day) && localDay(dayDate(day).getTime()) === day; }
 export function shiftDay(day: string, amount: number): string { const date = dayDate(day); date.setDate(date.getDate() + amount); return localDay(date.getTime()); }
 export function completedHistory(history: Session[]): Session[] {
-  return history.filter(session => Number.isFinite(session.finishedAt) && session.finishedAt! >= session.startedAt && sessionComplete(session))
+  return history.filter(session => Number.isFinite(session.finishedAt) && session.finishedAt! >= session.startedAt && (session.partial || sessionComplete(session)))
     .slice().sort((a, b) => a.finishedAt! - b.finishedAt! || a.id.localeCompare(b.id));
 }
 export function filterHistory(history: Session[], start: string, end: string): Session[] {
@@ -78,10 +78,11 @@ export function overview(history: Session[]) {
     durationSeconds += Math.max(0, (session.finishedAt! - session.startedAt) / 1000);
     for (const exercise of session.exercises) {
       if (exercise.kind === 'cardio') { cardioSeconds += (exercise.cardio?.elapsedMs ?? 0) / 1000; continue; }
-      sets += exercise.records.length;
-      if (exercise.muscle) {
+      const recordedSets = exercise.records.filter(record => record.done && validRecord(record)).length;
+      sets += recordedSets;
+      if (exercise.muscle && recordedSets > 0) {
         const group = groups.get(exercise.muscle) ?? { name: exercise.muscle, sets: 0, last: 0 };
-        group.sets += exercise.records.length; group.last = Math.max(group.last, session.finishedAt!); groups.set(exercise.muscle, group);
+        group.sets += recordedSets; group.last = Math.max(group.last, session.finishedAt!); groups.set(exercise.muscle, group);
       }
     }
   }

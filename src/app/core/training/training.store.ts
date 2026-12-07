@@ -1,6 +1,6 @@
 import { computed, DestroyRef, Injectable, inject, signal } from '@angular/core';
 import { TrainingRepository } from './training.repository';
-import { createSession, deferCurrentExercise, finishSession, sessionComplete, updateCardio, validRecord, visitExercise } from './training.domain';
+import { createSession, deferCurrentExercise, deleteSession, finishSession, sessionComplete, updateCardio, validRecord, visitExercise } from './training.domain';
 import { emptyTrainingState, ExerciseDefinition, TrainingState, Workout } from './training.models';
 import { deleteCatalogExercise, deleteWorkout, resolveWorkout, saveCatalogExercise } from './exercise-catalog';
 import { applyRoutineImport, RoutinePlan } from './routine-backup';
@@ -151,6 +151,7 @@ export class TrainingStore {
     return deferred === active ? Promise.resolve() : this.commit({ ...this.state(), active: deferred });
   }
   skipRest() { const active = this.state().active; if (active) void this.commit({ ...this.state(), active: { ...active, restUntil: null } }); }
-  finish() { return this.commit(finishSession(this.state(), Date.now())); }
+  finish(allowPartial = false) { return this.commit(finishSession(this.state(), Date.now(), allowPartial)); }
+  deleteSession(id: string) { return this.commit(deleteSession(this.state(), id)); }
   dismissSummary() { void this.commit({ ...this.state(), summaryId: null }); }
 }

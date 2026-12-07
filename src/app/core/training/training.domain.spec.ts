@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compare, createSession, equivalent, finishSession, sessionComplete, summarize, validRecord } from './training.domain';
+import { compare, createSession, deleteSession, equivalent, finishSession, sessionComplete, summarize, validRecord } from './training.domain';
 import { emptyTrainingState, Session, Workout } from './training.models';
 const workout: Workout = { id: 'a', name: 'Meu treino', exercises: [{ id: 'supino', name: 'Supino', muscle: 'Peito', sets: 2, restSeconds: 60 }] };
 function completed(id: string, time: number, weight: string, reps: string): Session {
@@ -9,6 +9,27 @@ function completed(id: string, time: number, weight: string, reps: string): Sess
   return session;
 }
 describe('Registro e sequência', () => {
+  it('encerra parcialmente, preserva séries e permite excluir somente a sessão', () => {
+    const active = createSession(workout, 100, 'partial');
+    active.exercises[0].records[0] = { weight: '20', reps: '10', done: true };
+    const state = { ...emptyTrainingState(), workouts: [workout, { ...workout, id: 'b' }], active };
+    const finished = finishSession(state, 200, true);
+    expect(finished.active).toBeNull();
+    expect(finished.nextWorkoutId).toBe('b');
+    expect(finished.history[0].partial).toBe(true);
+    expect(finished.history[0].exercises[0].records[1].done).toBe(false);
+    const deleted = deleteSession(finished, 'partial');
+    expect(deleted.history).toEqual([]);
+    expect(deleted.summaryId).toBeNull();
+    expect(deleted.nextWorkoutId).toBe('b');
+    expect(deleted.workouts).toEqual(state.workouts);
+  });
+  it('para o cronômetro de cardio ao encerrar parcialmente', () => {
+    const active = createSession({ ...workout, exercises: [{ id: 'c', name: 'Esteira', kind: 'cardio', sets: 0, restSeconds: 0 }] }, 100, 'cardio');
+    active.exercises[0].cardio = { startedAt: 120, elapsedMs: 30, completed: false };
+    const finished = finishSession({ ...emptyTrainingState(), active }, 200, true);
+    expect(finished.history[0].exercises[0].cardio).toEqual({ startedAt: null, elapsedMs: 110, completed: false });
+  });
   it('não altera o treino cadastrado e começa com séries vazias', () => {
     const session = createSession(workout, 100, 's');
     expect(session.exercises[0].records).toHaveLength(2);

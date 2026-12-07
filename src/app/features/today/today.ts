@@ -38,7 +38,7 @@ export class Today {
   readonly summary = computed(() => { const completed = this.completed(); return completed ? summarize(completed, this.store.state().history) : null; });
   readonly reference = computed(() => {
     const active = this.active(), exercise = this.exercise(); if (!active || !exercise) return undefined;
-    return [...this.store.state().history].reverse().find(session => session.workoutId === active.workoutId && session.exercises.some(other => other.id === exercise.id && (other.kind ?? 'strength') === (exercise.kind ?? 'strength') && (exercise.kind === 'cardio' || other.sets === exercise.sets)))?.exercises.find(other => other.id === exercise.id);
+    return [...this.store.state().history].reverse().find(session => !session.partial && session.workoutId === active.workoutId && session.exercises.some(other => other.id === exercise.id && (other.kind ?? 'strength') === (exercise.kind ?? 'strength') && (exercise.kind === 'cardio' || other.sets === exercise.sets)))?.exercises.find(other => other.id === exercise.id);
   });
   constructor() {
     const tick = () => this.now.set(Date.now());
@@ -56,6 +56,15 @@ export class Today {
   private top() { afterNextRender(() => window.scrollTo({ top: 0, behavior: 'instant' }), { injector: this.injector }); }
   start() { void this.action(async () => { await this.store.start(); this.top(); }); }
   finish() { void this.action(async () => { await this.store.finish(); this.top(); }); }
+  finishPartial() {
+    if (!window.confirm('Encerrar o treino com exercícios ou séries pendentes? O que você registrou será salvo como treino parcial e a sequência avançará para o próximo treino.')) return;
+    void this.action(async () => { await this.store.finish(true); this.top(); });
+  }
+  deleteCompleted() {
+    const session = this.completed();
+    if (!session || !window.confirm('Excluir esta sessão do histórico? Seus registros serão apagados das análises. A sequência atual será mantida.')) return;
+    void this.action(async () => { await this.store.deleteSession(session.id); this.top(); });
+  }
   dismissSummary() { this.store.dismissSummary(); this.top(); }
   completeSet(index: number) {
     const active = this.active(), record = this.exercise()?.records[index];

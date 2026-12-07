@@ -8,6 +8,7 @@ export interface SetRecord { weight: string; reps: string; done: boolean; }
 export interface CardioRecord { startedAt: number | null; elapsedMs: number; completed: boolean; }
 export interface SessionExercise extends Exercise { records: SetRecord[]; deferred?: boolean; cardio?: CardioRecord; }
 export interface Session {
+  partial?: boolean;
   id: string; workoutId: string; workoutName: string; startedAt: number;
   finishedAt?: number; restUntil: number | null; currentExercise: number; exercises: SessionExercise[];
 }

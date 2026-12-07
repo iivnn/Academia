@@ -64,12 +64,17 @@ export function deferCurrentExercise(session: Session): Session {
   const next = nextPendingExercise(session);
   return next < 0 ? session : visitExercise(session, next);
 }
-export function finishSession(state: TrainingState, now: number): TrainingState {
-  if (!state.active || !sessionComplete(state.active)) throw new Error('Conclua todos os exercícios e séries antes de finalizar.');
-  const completed = { ...state.active, finishedAt: now, restUntil: null };
+export function finishSession(state: TrainingState, now: number, allowPartial = false): TrainingState {
+  if (!state.active || (!allowPartial && !sessionComplete(state.active))) throw new Error('Conclua todos os exercícios e séries antes de finalizar.');
+  const completed = { ...state.active, partial: !sessionComplete(state.active), finishedAt: now, restUntil: null,
+    exercises: state.active.exercises.map(exercise => exercise.kind === 'cardio' && exercise.cardio?.startedAt != null
+      ? { ...exercise, cardio: { startedAt: null, elapsedMs: cardioElapsed(exercise, now), completed: false } } : exercise) };
   const position = state.workouts.findIndex(workout => workout.id === completed.workoutId);
   const next = state.workouts.length ? state.workouts[(position + 1) % state.workouts.length].id : null;
   return { ...state, active: null, nextWorkoutId: next, history: [...state.history, completed], summaryId: completed.id };
+}
+export function deleteSession(state: TrainingState, id: string): TrainingState {
+  return { ...state, history: state.history.filter(session => session.id !== id), summaryId: state.summaryId === id ? null : state.summaryId };
 }
 export type Comparison = 'Melhor' | 'Abaixo' | 'Mantido' | 'Resultado misto' | 'Sem referência' | 'Duração registrada';
 export function metrics(exercise: SessionExercise) {
@@ -90,7 +95,7 @@ export function compare(current: { weight: number; reps: number }, previous?: { 
   return 'Resultado misto';
 }
 export function equivalent(a: Session, b: Session): boolean {
-  return a.workoutId === b.workoutId && a.exercises.length === b.exercises.length
+  return !a.partial && !b.partial && a.workoutId === b.workoutId && a.exercises.length === b.exercises.length
     && a.exercises.every(exercise => b.exercises.some(other => other.id === exercise.id && (other.kind ?? 'strength') === (exercise.kind ?? 'strength') && (exercise.kind === 'cardio' || other.sets === exercise.sets)));
 }
 export function summarize(session: Session, history: Session[]) {
